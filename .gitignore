@@ -1,0 +1,32 @@
+# macOS clutter
+.DS_Store
+
+# IDE settings
+.idea/
+*.iml
+
+# Node / Next.js artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/.turbo/
+frontend/.vercel/
+frontend/dist/
+
+# TypeScript incremental state
+frontend/tsconfig.tsbuildinfo
+
+# Local environment overrides
+backend/.env
+.env
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Spring Boot / Maven build output
+backend/target/
+
+# Misc
+*.swp
