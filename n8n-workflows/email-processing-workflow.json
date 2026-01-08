@@ -1,0 +1,216 @@
+{
+  "name": "Recruitment AI - Email Processing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email-processing",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "email-webhook",
+      "name": "Email Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "email-processing-webhook"
+    },
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "action": "read",
+        "downloadAttachments": true,
+        "format": "resolved",
+        "options": {
+          "customEmailConfig": "from:emmanuel@mansoftweb.com AND unseen",
+          "forceReconnect": 5
+        }
+      },
+      "id": "imap-fetch",
+      "name": "Fetch IMAP Messages",
+      "type": "n8n-nodes-base.emailImap",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process IMAP emails and extract application data\nconst emails = $input.all();\nconst applications = [];\n\nfor (const email of emails) {\n  const subject = email.json.subject || '';\n  const from = email.json.from?.value || email.json.from || '';\n  \n  // Extract candidate info from email\n  const emailMatch = from.match(/<(.+)>/) || [null, from];\n  const candidateEmail = emailMatch[1] || from;\n  const candidateName = from.replace(/<.+>/, '').trim() || 'Unknown Candidate';\n  \n  // Check if this is a job application\n  if (subject.toLowerCase().includes('application') || subject.toLowerCase().includes('job')) {\n    // Extract job ID from subject if present\n    const jobIdMatch = subject.match(/job[\\s-]?id[:\\s]*(\\w+)/i);\n    const jobListingId = jobIdMatch ? jobIdMatch[1] : 'default-job-id';\n    \n    applications.push({\n      candidateName: candidateName,\n      candidateEmail: candidateEmail,\n      jobListingId: jobListingId,\n      subject: subject,\n      messageId: email.json.messageId || email.json.uid,\n      receivedAt: new Date().toISOString(),\n      attachments: email.json.attachments || []\n    });\n  }\n}\n\nreturn applications;"
+      },
+      "id": "process-emails",
+      "name": "Process Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// IMAP already provides full message with attachments\n// Pass through the data from IMAP fetch\nreturn $input.all();"
+      },
+      "id": "pass-through",
+      "name": "Pass Through Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract and process IMAP attachments (CV and Cover Letter)\nconst data = $input.first().json;\nconst processedAttachments = [];\n\n// Process IMAP attachments\nif (data.attachments && Array.isArray(data.attachments)) {\n  for (const attachment of data.attachments) {\n    const filename = (attachment.filename || attachment.name || '').toLowerCase();\n    if (filename.includes('cv') || filename.includes('resume') || \n        filename.includes('cover') || filename.includes('letter')) {\n      processedAttachments.push({\n        filename: attachment.filename || attachment.name,\n        content: attachment.content,\n        contentType: attachment.contentType || attachment.mimeType,\n        type: filename.includes('cv') || filename.includes('resume') ? 'cv' : 'cover-letter'\n      });\n    }\n  }\n}\n\nreturn {\n  messageId: data.messageId,\n  candidateName: data.candidateName,\n  candidateEmail: data.candidateEmail,\n  jobListingId: data.jobListingId,\n  attachments: processedAttachments\n};"
+      },
+      "id": "extract-attachments",
+      "name": "Extract Attachments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://your-backend-domain.com/api/applications",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "multipart/form-data"
+            },
+            {
+              "name": "X-Tenant-ID",
+              "value": "={{$json.tenantId}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "jobListingId",
+              "value": "={{$json.jobListingId}}"
+            },
+            {
+              "name": "candidateName",
+              "value": "={{$json.candidateName}}"
+            },
+            {
+              "name": "candidateEmail",
+              "value": "={{$json.candidateEmail}}"
+            },
+            {
+              "name": "candidatePhone",
+              "value": "N/A"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "create-application",
+      "name": "Create Application",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// For IMAP, we can mark as read or move to processed folder\n// This is a placeholder - actual implementation depends on your IMAP server\nreturn {\n  success: true,\n  message: 'Email marked as processed',\n  messageId: $json.messageId\n};"
+      },
+      "id": "mark-processed",
+      "name": "Mark as Processed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"success\": true, \"processed\": {{$json.length}}, \"message\": \"Email processing completed\"}"
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1780, 300]
+    }
+  ],
+  "connections": {
+    "Email Webhook": {
+      "main": [
+        [
+          {
+            "node": "Fetch IMAP Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch IMAP Messages": {
+      "main": [
+        [
+          {
+            "node": "Process Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Emails": {
+      "main": [
+        [
+          {
+            "node": "Pass Through Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Through Data": {
+      "main": [
+        [
+          {
+            "node": "Extract Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Attachments": {
+      "main": [
+        [
+          {
+            "node": "Create Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Application": {
+      "main": [
+        [
+          {
+            "node": "Mark as Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as Processed": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1"
+}

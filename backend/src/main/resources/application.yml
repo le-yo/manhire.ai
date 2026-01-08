@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: recruitment-saas-backend
+  
+  data:
+    mongodb:
+      uri: ${MONGODB_URI}
+      database: ${MONGODB_DATABASE}
+  
+  
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+server:
+  port: 10000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000 # 24 hours
+
+tenant:
+  header-name: X-Tenant-ID
+  default-database: recruitment_saas_default
+
+n8n:
+  webhook:
+    url: ${N8N_WEBHOOK_URL}
+    secret: ${N8N_WEBHOOK_SECRET}
+
+logging:
+  level:
+    com.recruitai: DEBUG
+    org.springframework.data.mongodb: DEBUG
